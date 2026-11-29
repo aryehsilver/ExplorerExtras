@@ -25,6 +25,12 @@ void WriteBool(const std::wstring& path, const wchar_t* key, bool value) {
     WritePrivateProfileStringW(kSection, key, value ? L"1" : L"0", path.c_str());
 }
 
+std::wstring ReadString(const std::wstring& path, const wchar_t* key) {
+    wchar_t value[256]{};
+    GetPrivateProfileStringW(kSection, key, L"", value, ARRAYSIZE(value), path.c_str());
+    return value;
+}
+
 }  // namespace
 
 Settings LoadSettings() {
@@ -40,7 +46,9 @@ Settings LoadSettings() {
     s.mediaAutoPlay = ReadBool(path, L"MediaAutoPlay", s.mediaAutoPlay);
     s.rememberRecentFolders = ReadBool(path, L"RememberRecentFolders", s.rememberRecentFolders);
     s.runAtStartup = ReadBool(path, L"RunAtStartup", s.runAtStartup);
+    s.checkForUpdates = ReadBool(path, L"CheckForUpdates", s.checkForUpdates);
     s.startMenuShortcutMade = ReadBool(path, L"StartMenuShortcutMade", s.startMenuShortcutMade);
+    s.updateAnnounced = ReadString(path, L"UpdateAnnounced");
     return s;
 }
 
@@ -56,7 +64,10 @@ void SaveSettings(const Settings& settings) {
     WriteBool(path, L"MediaAutoPlay", settings.mediaAutoPlay);
     WriteBool(path, L"RememberRecentFolders", settings.rememberRecentFolders);
     WriteBool(path, L"RunAtStartup", settings.runAtStartup);
+    WriteBool(path, L"CheckForUpdates", settings.checkForUpdates);
     WriteBool(path, L"StartMenuShortcutMade", settings.startMenuShortcutMade);
+    WritePrivateProfileStringW(kSection, L"UpdateAnnounced", settings.updateAnnounced.c_str(),
+                               path.c_str());
 }
 
 RuntimeConfig& Config() {

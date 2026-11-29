@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <cwchar>
+#include <memory>
 #include <string>
 
 #include "../core/DarkMode.h"
@@ -13,6 +14,7 @@
 #include "../resource.h"
 #include "AutoStart.h"
 #include "StartMenu.h"
+#include "UpdateCheck.h"
 
 namespace ee {
 namespace {
@@ -20,7 +22,16 @@ namespace {
 constexpr wchar_t kHostClassName[] = L"ExplorerExtras.Host";
 constexpr wchar_t kAppTitle[] = L"Explorer Extras";
 constexpr UINT kTrayCallbackMessage = WM_APP + 10;
+constexpr UINT kUpdateAvailableMessage = WM_APP + 11;
 constexpr UINT_PTR kDiagnosticsTimerId = 1;
+constexpr UINT_PTR kUpdateTimerId = 2;
+
+// A minute in, not at once: at sign-in the network may not be up yet, and
+// everything else starting then has a better claim on it.
+constexpr UINT kFirstUpdateCheckMs = 60 * 1000;
+constexpr UINT kUpdateCheckEveryMs = 24 * 60 * 60 * 1000;
+// Switched on by hand, someone is waiting to see whether it works.
+constexpr UINT kUpdateCheckWhenAskedMs = 1000;
 
 // A dozen is a menu; more is a list that wants searching instead.
 constexpr size_t kMaxRecentShown = 12;
@@ -75,6 +86,7 @@ bool TrayHost::Start(HINSTANCE instance, bool replacement) {
     keyboard_hook_.Install(worker_.MessageWindow(), kMsgKey);
 
     AddTrayIcon();
+    ScheduleUpdateCheck(kFirstUpdateCheckMs);
 
     // Both threads that matter: this one, which carries the hooks and the tray,
     // and the worker, which carries everything that talks to Explorer.
@@ -170,12 +182,50 @@ void TrayHost::RemoveTrayIcon() {
 
 void TrayHost::ShowBalloon(const wchar_t* title, const wchar_t* text) {
     if (!icon_added_) return;
+    balloon_is_update_ = false;
     NOTIFYICONDATAW balloon = icon_;
     balloon.uFlags = NIF_INFO;
     balloon.dwInfoFlags = NIIF_INFO;
     wcscpy_s(balloon.szInfoTitle, title);
     wcscpy_s(balloon.szInfo, text);
     Shell_NotifyIconW(NIM_MODIFY, &balloon);
+}
+
+void TrayHost::ScheduleUpdateCheck(UINT first_in_ms) {
+    if (settings_.checkForUpdates) {
+        SetTimer(window_, kUpdateTimerId, first_in_ms, nullptr);
+    } else {
+        KillTimer(window_, kUpdateTimerId);
+        update_tag_.clear();
+        ShowUpdateNote();
+    }
+}
+
+void TrayHost::OnUpdateAvailable(const std::wstring& tag) {
+    if (!settings_.checkForUpdates) return;  // switched off while it was asking
+    update_tag_ = tag;
+    ShowUpdateNote();
+
+    // Once per release. The tray menu and the settings window go on saying so
+    // until it is installed; the balloon does not come back at every sign-in.
+    if (settings_.updateAnnounced == tag) {
+        EE_INFO(L"update: %s was announced before; the tray menu still offers it", tag.c_str());
+        return;
+    }
+    EE_INFO(L"update: announcing %s", tag.c_str());
+    const std::wstring title = L"Explorer Extras " + tag + L" is available";
+    ShowBalloon(title.c_str(), L"Click here to open the download page.");
+    balloon_is_update_ = true;
+    settings_.updateAnnounced = tag;
+    SaveSettings(settings_);
+}
+
+void TrayHost::ShowUpdateNote() {
+    settings_window_.SetNote(
+        IDM_CHECK_UPDATES,
+        update_tag_.empty()
+            ? std::wstring()
+            : update_tag_ + L" is available. The tray menu opens its download page.");
 }
 
 void TrayHost::ShowContextMenu() {
@@ -187,7 +237,12 @@ void TrayHost::ShowContextMenu() {
 
     // Deliberately short. Everything that is a preference lives in the settings
     // window now; what is left is the master switch, the folders you might want
-    // back, and the two ways out.
+    // back, and the two ways out - and, when there is one, a newer release.
+    if (!update_tag_.empty()) {
+        const std::wstring text = L"Download " + update_tag_ + L"...";
+        AppendMenuW(menu, MF_STRING, IDM_OPEN_UPDATE, text.c_str());
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    }
     AppendMenuW(menu, MF_STRING | (settings_.enabled ? MF_CHECKED : MF_UNCHECKED), IDM_ENABLED,
                 L"Enabled");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -358,6 +413,19 @@ void TrayHost::OnCommand(UINT id) {
             PersistAndApply();
             break;
 
+        case IDM_CHECK_UPDATES:
+            settings_.checkForUpdates = !settings_.checkForUpdates;
+            ScheduleUpdateCheck(kUpdateCheckWhenAskedMs);
+            PersistAndApply();
+            break;
+
+        case IDM_OPEN_UPDATE:
+            if (!update_tag_.empty()) {
+                ShellExecuteW(window_, L"open", ReleasePage(update_tag_).c_str(), nullptr, nullptr,
+                              SW_SHOWNORMAL);
+            }
+            break;
+
         case IDM_OPEN_LOG: {
             const std::wstring& path = log::FilePath();
             if (path.empty()) break;
@@ -471,9 +539,19 @@ LRESULT CALLBACK TrayHost::WndProc(HWND window, UINT message, WPARAM wparam, LPA
                     self->ShowSettings();
                     return 0;
 
+                case NIN_BALLOONUSERCLICK:
+                    if (self->balloon_is_update_) self->OnCommand(IDM_OPEN_UPDATE);
+                    return 0;
+
                 default:
                     return 0;
             }
+
+        case kUpdateAvailableMessage: {
+            const std::unique_ptr<std::wstring> tag(reinterpret_cast<std::wstring*>(lparam));
+            if (tag) self->OnUpdateAvailable(*tag);
+            return 0;
+        }
 
         case WM_COMMAND:
             self->OnCommand(LOWORD(wparam));
@@ -486,6 +564,11 @@ LRESULT CALLBACK TrayHost::WndProc(HWND window, UINT message, WPARAM wparam, LPA
                 GetCursorPos(&cursor);
                 self->worker_.RequestDiagnostics(cursor);
                 self->ShowBalloon(kAppTitle, L"Captured. See the log file.");
+            } else if (wparam == kUpdateTimerId) {
+                // Re-armed first, so the next one is a day from now however
+                // long this one takes.
+                SetTimer(window, kUpdateTimerId, kUpdateCheckEveryMs, nullptr);
+                CheckForUpdateAsync(window, kUpdateAvailableMessage);
             }
             return 0;
 

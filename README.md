@@ -365,6 +365,22 @@ Both surfaces run through one handler: the window sends the host the same
 command ids the menu sends, and whichever one made the change, the other
 redraws from the settings rather than from what was clicked.
 
+### Updates
+
+A minute after it starts, and once a day after that, the app asks GitHub for
+the latest release. When it is newer than the running copy, a notification says
+so once, and clicking it opens the release's download page. The tray menu then
+offers "Download v…" at the top, and the settings window says the same under
+the switch, until the new version is running. Nothing is downloaded or
+installed.
+
+The repository is public, so this needs no token: it is one anonymous request
+to `api.github.com/repos/aryehsilver/ExplorerExtras/releases/latest`, compared
+with the running copy's own version resource, which is what the release
+workflow stamps. GitHub allows sixty such requests an hour from an address, and
+this makes one a day. Offline, or with GitHub refusing, nothing is shown; the
+log says which it was. "Check for updates" in Settings turns it off.
+
 ## What it looks like
 
 Hover a folder and its contents appear beside it. Hover a folder in that list
@@ -588,6 +604,7 @@ src/ExplorerExtras/
               SettingsWindow    every option, drawn as Windows 11 draws them
   host/       TrayHost          tray icon, menu, lifetime
               AutoStart         "start with Windows"
+              UpdateCheck       whether GitHub has a newer release
 ```
 
 `features/` never talks to `host/`, and `ui/` never talks to either. A feature

@@ -18,6 +18,8 @@
 #define IDM_REMEMBER_RECENT 40014
 #define IDM_CLEAR_RECENT 40015
 #define IDM_SETTINGS 40016
+#define IDM_CHECK_UPDATES 40017
+#define IDM_OPEN_UPDATE 40018
 
 // The recent folders themselves, one command each. A range rather than an id
 // per entry, since the list is built fresh every time the menu opens.

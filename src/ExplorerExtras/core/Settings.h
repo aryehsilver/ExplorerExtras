@@ -2,6 +2,7 @@
 #pragma once
 
 #include <atomic>
+#include <string>
 
 namespace ee {
 
@@ -19,9 +20,14 @@ struct Settings {
     // Keep a list of folders that have been open, for the tray menu to offer.
     bool rememberRecentFolders = true;
     bool runAtStartup = true;
+    // Ask GitHub once a day whether a newer release is out. See host/UpdateCheck.h.
+    bool checkForUpdates = true;
     // Not an option: whether the Start menu shortcut was ever made, so one
     // deleted by hand is not put back. See host/StartMenu.h.
     bool startMenuShortcutMade = false;
+    // Not an option: the release last announced, so each one is announced once
+    // rather than at every sign-in until it is installed.
+    std::wstring updateAnnounced;
 };
 
 Settings LoadSettings();

@@ -42,6 +42,10 @@ private:
     void RemoveTrayIcon();
     void ShowBalloon(const wchar_t* title, const wchar_t* text);
     void PersistAndApply();
+    // Starts or stops the daily check to match the setting.
+    void ScheduleUpdateCheck(UINT first_in_ms);
+    void OnUpdateAvailable(const std::wstring& tag);
+    void ShowUpdateNote();
     // On the watchdog's thread, with one of ours stuck.
     void RestartAfterHang(const wchar_t* thread_name);
 
@@ -63,6 +67,12 @@ private:
     Watchdog watchdog_;
     bool replacement_ = false;
     ULONGLONG started_at_ = 0;
+
+    // The newer release GitHub last reported, or empty.
+    std::wstring update_tag_;
+    // Whether the balloon up now is that news, so a click on it opens the
+    // release rather than doing whatever the last balloon was about.
+    bool balloon_is_update_ = false;
 };
 
 }  // namespace ee

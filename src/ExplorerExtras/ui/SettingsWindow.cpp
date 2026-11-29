@@ -110,6 +110,9 @@ const Row kRows[] = {
     {RowKind::Section, L"This app", nullptr, nullptr, 0, 0, nullptr, 0, 0},
     {RowKind::Toggle, L"Start with Windows", nullptr, &Settings::runAtStartup, IDM_RUN_AT_STARTUP, 0,
      nullptr, 0, L'\xE713'},
+    {RowKind::Toggle, L"Check for updates",
+     L"Once a day, asks GitHub for the latest version. Nothing is downloaded.",
+     &Settings::checkForUpdates, IDM_CHECK_UPDATES, 0, nullptr, 0, L'\xE895'},
     {RowKind::Buttons, L"Show log file", nullptr, nullptr, IDM_OPEN_LOG, 0, L"Copy log path",
      IDM_COPY_LOG_PATH, 0},
     {RowKind::Buttons, L"Reset file previews", nullptr, nullptr, IDM_RESET_PREVIEWS, 0,
@@ -134,6 +137,7 @@ bool RowEnabled(const Settings& s, UINT command) {
     switch (command) {
         case IDM_ENABLED:
         case IDM_RUN_AT_STARTUP:
+        case IDM_CHECK_UPDATES:
         case IDM_OPEN_LOG:
         case IDM_COPY_LOG_PATH:
         case IDM_DIAGNOSTICS:
