@@ -322,22 +322,39 @@ std::wstring ResolvePinned(const std::wstring& name) {
         return {};
     }
 
+    // The pane's accessible names carry more than the folder's: the state
+    // after it ("Downloads (pinned)"), and on the first and last entries a
+    // landmark before it ("Start of Quick Access - All Dev (pinned)", "End of
+    // Quick Access - ..."). Matched from the folder's side - its name as whole
+    // words anywhere in the pane's - rather than by cutting those off, which
+    // would mean knowing them in every language Windows ships. When several
+    // names fit, the one ending latest wins, since the folder's name comes
+    // after the landmark, and then the longest, so "All Dev" beats "Dev".
+    std::wstring best;
+    size_t best_end = 0;
+    size_t best_length = 0;
+
     ComPtr<IShellItem> child;
     while (enumerator->Next(1, child.ReleaseAndGetAddressOf(), nullptr) == S_OK) {
         const std::wstring display = DisplayNameOf(child.Get(), SIGDN_NORMALDISPLAY);
         if (display.empty()) continue;
+        if (display == name) return DisplayNameOf(child.Get(), SIGDN_DESKTOPABSOLUTEPARSING);
 
-        // The pane calls a pinned entry "Downloads (pinned)" - the state is
-        // part of the accessible name. Matched from the folder's side rather
-        // than by cutting a suffix off the pane's, which would mean knowing
-        // what that suffix is in every language Windows ships.
-        const bool same = display == name;
-        const bool prefixed = name.size() > display.size() &&
-                              name.compare(0, display.size(), display) == 0 &&
-                              name[display.size()] == L' ';
-        if (same || prefixed) return DisplayNameOf(child.Get(), SIGDN_DESKTOPABSOLUTEPARSING);
+        for (size_t at = name.rfind(display); at != std::wstring::npos;
+             at = at == 0 ? std::wstring::npos : name.rfind(display, at - 1)) {
+            const size_t end = at + display.size();
+            const bool starts_word = at == 0 || name[at - 1] == L' ';
+            const bool ends_word = end == name.size() || name[end] == L' ';
+            if (!starts_word || !ends_word) continue;
+            if (end > best_end || (end == best_end && display.size() > best_length)) {
+                best = DisplayNameOf(child.Get(), SIGDN_DESKTOPABSOLUTEPARSING);
+                best_end = end;
+                best_length = display.size();
+            }
+            break;  // the latest occurrence of this name is the only one that counts
+        }
     }
-    return {};
+    return best;
 }
 
 }  // namespace

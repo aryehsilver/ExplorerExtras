@@ -182,10 +182,14 @@ rather than assumed:
   rectangle. Counting it as a step sends the walk looking for This PC inside
   the Desktop folder.
 - A pinned entry is not in the namespace under the name the pane gives it: it
-  is called `Downloads (pinned)`, state and all. Those are matched from the
-  Quick access folder's side, by the name the folder holds, rather than by
-  cutting a suffix off the pane's — which would mean knowing that suffix in
-  every language Windows ships in.
+  is called `Downloads (pinned)`, state and all. The first and last Quick access
+  entries also carry a landmark for screen readers in front:
+  `Start of Quick Access - All Dev (pinned)`, `End of Quick Access - ...`.
+  Those are matched from the Quick access folder's side, by the name the folder
+  holds, found as whole words anywhere in the pane's, rather than by cutting
+  anything off the pane's — which would mean knowing those words in every
+  language Windows ships in. Where several fit, the name ending latest wins (the
+  folder's name follows the landmark), then the longest.
 
 **Dropping into a tip** works the other way round: pick a file up in the view,
 rest the pointer on a folder or a tab, and the tip opens under the drag. Resting
