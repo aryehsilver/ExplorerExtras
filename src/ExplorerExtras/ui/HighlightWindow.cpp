@@ -15,7 +15,11 @@ constexpr double kRowAlpha = 52.0;    // row tint, even across the whole row
 constexpr int kTabRadiusDip = 8;      // matches the Windows 11 tab corner
 constexpr int kRowRadiusDip = 4;      // matches a hovered row in the file list
 
-bool EnsureClass(HINSTANCE instance) {
+}  // namespace
+
+// A member rather than a free function: it names the private WndProc, which
+// a newer compiler rightly refuses from outside the class.
+bool HighlightWindow::EnsureClassRegistered(HINSTANCE instance) {
     static bool registered = false;
     if (registered) return true;
 
@@ -27,8 +31,6 @@ bool EnsureClass(HINSTANCE instance) {
     registered = RegisterClassExW(&wc) != 0;
     return registered;
 }
-
-}  // namespace
 
 HighlightWindow::~HighlightWindow() {
     Hide();
@@ -52,7 +54,7 @@ void HighlightWindow::Show(HINSTANCE instance, const RECT& screen_rect, Highligh
     if (window_ && style_ == style && EqualRect(&bounds_, &screen_rect)) return;
     style_ = style;
 
-    if (!EnsureClass(instance)) return;
+    if (!EnsureClassRegistered(instance)) return;
 
     if (!window_) {
         window_ = CreateWindowExW(

@@ -31,6 +31,7 @@ public:
     bool Visible() const { return window_ != nullptr; }
 
 private:
+    static bool EnsureClassRegistered(HINSTANCE instance);
     static LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
     HWND window_ = nullptr;
